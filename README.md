@@ -7,10 +7,13 @@ Ferramenta de linha de comando, em Python puro (sem dependências), que automati
 ```bash
 python diagnostico.py                  # relatório legível no terminal
 python diagnostico.py --host 8.8.8.8   # testa um host específico
+python diagnostico.py --portas 80,443,3389 --timeout 1.5  # só as portas que interessam
 python diagnostico.py --json           # saída em JSON, para anexar ao chamado
 ```
 
 O código de saída é `0` quando a internet responde e `1` quando há problema, o que permite usar a ferramenta em scripts de monitoramento.
+
+Ao final, o relatório traz uma **conclusão** com o próximo passo de suporte (ex.: DNS não resolveu × DNS ok mas HTTP/HTTPS sem resposta, o que aponta para firewall/proxy), pronta para colar no chamado — também no campo `conclusao` do JSON. Se SMB ou RDP estiverem abertos no host testado, ele avisa para confirmar se a exposição é esperada.
 
 ## Exemplo de saída
 
@@ -20,6 +23,7 @@ Computador : PC-SUPORTE (Windows 11, AMD64)
 DNS        : www.google.com -> 142.250.79.36 (12.4 ms)
 Porta 443   (HTTPS): aberta (38.1 ms)
 Internet   : OK
+Conclusão  : DNS e HTTP/HTTPS responderam: a internet está acessível; ...
 ```
 
 ## Testes

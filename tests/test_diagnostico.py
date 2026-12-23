@@ -1,6 +1,6 @@
 import socket, sys, threading
 sys.path.insert(0, "..")
-from diagnostico import diagnosticar, resolver_dns, testar_porta
+from diagnostico import concluir, diagnosticar, parse_portas, resolver_dns, testar_porta
 
 def test_dns_localhost():
     assert resolver_dns("localhost")["ok"]
@@ -20,4 +20,24 @@ def test_porta_aberta_e_fechada():
 
 def test_relatorio_estrutura():
     rel = diagnosticar("localhost")
-    assert {"gerado_em", "sistema", "dns", "portas", "internet_ok"} <= rel.keys()
+    assert {"gerado_em", "sistema", "dns", "portas", "internet_ok", "conclusao"} <= rel.keys()
+
+def test_parse_portas():
+    assert parse_portas("80, 443,80,3389") == [80, 443, 3389]
+    for invalido in ("", "abc", "0", "70000", "80,https"):
+        try:
+            parse_portas(invalido)
+            raise AssertionError(f"deveria rejeitar {invalido!r}")
+        except ValueError:
+            pass
+
+def test_conclusao_por_cenario():
+    assert "DNS não resolveu" in concluir({"ok": False}, [], False)[0]
+    assert "internet está acessível" in concluir({"ok": True}, [], True)[0]
+    assert "não de DNS" in concluir({"ok": True}, [], False)[0]
+    exposta = concluir({"ok": True}, [{"porta": 3389, "servico": "RDP", "aberta": True}], True)
+    assert any("RDP" in passo for passo in exposta)
+
+def test_diagnosticar_portas_personalizadas():
+    rel = diagnosticar("localhost", portas=[9], timeout=0.5)
+    assert [p["porta"] for p in rel["portas"]] == [9]
