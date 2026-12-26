@@ -1,6 +1,7 @@
 import socket, sys, threading
 sys.path.insert(0, "..")
-from diagnostico import concluir, diagnosticar, parse_portas, resolver_dns, testar_porta
+from diagnostico import (concluir, diagnosticar, medir_latencia, parse_portas,
+                         resolver_dns, testar_porta)
 
 def test_dns_localhost():
     assert resolver_dns("localhost")["ok"]
@@ -41,3 +42,32 @@ def test_conclusao_por_cenario():
 def test_diagnosticar_portas_personalizadas():
     rel = diagnosticar("localhost", portas=[9], timeout=0.5)
     assert [p["porta"] for p in rel["portas"]] == [9]
+
+def _servidor_local():
+    servidor = socket.socket(); servidor.bind(("127.0.0.1", 0)); servidor.listen(20)
+    def aceitar():
+        while True:
+            try: conexao, _ = servidor.accept()
+            except OSError: return
+            conexao.close()
+    threading.Thread(target=aceitar, daemon=True).start()
+    return servidor, servidor.getsockname()[1]
+
+def test_medir_latencia_resume_tentativas():
+    servidor, porta = _servidor_local()
+    try:
+        lat = medir_latencia("127.0.0.1", porta, tentativas=4, timeout=1.0)
+        assert lat["sucessos"] == 4 and lat["tentativas"] == 4
+        assert lat["min_ms"] <= lat["media_ms"] <= lat["max_ms"]
+        rel = diagnosticar("127.0.0.1", portas=[porta], timeout=1.0, latencia=3)
+        assert rel["latencia"]["porta"] == porta and rel["latencia"]["sucessos"] == 3
+    finally:
+        servidor.close()
+    fechada = medir_latencia("127.0.0.1", porta, tentativas=2, timeout=0.3)
+    assert fechada["sucessos"] == 0 and fechada["media_ms"] is None
+    for invalido in (0, 21):
+        try:
+            medir_latencia("127.0.0.1", porta, tentativas=invalido)
+            raise AssertionError(f"deveria rejeitar {invalido}")
+        except ValueError:
+            pass
