@@ -14,7 +14,7 @@ python diagnostico.py --json           # saída em JSON, para anexar ao chamado
 
 O código de saída é `0` quando a internet responde e `1` quando há problema, o que permite usar a ferramenta em scripts de monitoramento.
 
-Com `--latencia N` (1–20), ele repete a conexão TCP — na porta 443, ou na primeira porta de `--portas` — e resume **min/média/max em ms** e quantas tentativas responderam, no terminal e no campo `latencia` do JSON: é o dado que separa "link lento" de "link oscilando/caindo" sem depender de uma conexão só.
+Com `--latencia N` (1–20), ele repete a conexão TCP — na porta 443, ou na primeira porta de `--portas` — e resume **min/média/max em ms**, o **jitter** (variação média entre conexões seguidas) e a **perda percentual** de tentativas sem resposta, no terminal e no campo `latencia` do JSON: é o dado que separa "link lento" de "link oscilando/caindo" sem depender de uma conexão só. Média baixa com jitter alto, por exemplo, é o clássico "a reunião trava toda hora" mesmo com o teste de velocidade normal.
 
 Ao final, o relatório traz uma **conclusão** com o próximo passo de suporte (ex.: DNS não resolveu × DNS ok mas HTTP/HTTPS sem resposta, o que aponta para firewall/proxy), pronta para colar no chamado — também no campo `conclusao` do JSON. Se SMB ou RDP estiverem abertos no host testado, ele avisa para confirmar se a exposição é esperada.
 

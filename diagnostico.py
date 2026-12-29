@@ -52,14 +52,19 @@ def medir_latencia(host, porta=443, tentativas=5, timeout=2.0):
         resultado = testar_porta(host, porta, timeout=timeout)
         if resultado["aberta"]:
             tempos.append(resultado["ms"])
+    # Jitter: variação média entre conexões seguidas. Média baixa com jitter
+    # alto é o clássico "funciona, mas trava toda hora" de reunião/chamada.
+    variacoes = [abs(atual - anterior) for anterior, atual in zip(tempos, tempos[1:])]
     return {
         "porta": porta,
         "servico": PORTAS_COMUNS.get(porta, "?"),
         "tentativas": tentativas,
         "sucessos": len(tempos),
+        "perda_percentual": round((tentativas - len(tempos)) / tentativas * 100, 1),
         "min_ms": min(tempos) if tempos else None,
         "media_ms": round(sum(tempos) / len(tempos), 1) if tempos else None,
         "max_ms": max(tempos) if tempos else None,
+        "jitter_ms": round(sum(variacoes) / len(variacoes), 1) if variacoes else None,
     }
 
 def parse_portas(texto):
@@ -113,7 +118,9 @@ def diagnosticar(host="www.google.com", portas=None, timeout=2.0, latencia=0):
         relatorio["latencia"] = (medir_latencia(host, porta_latencia, latencia, timeout)
                                  if dns["ok"] else
                                  {"porta": porta_latencia, "tentativas": latencia, "sucessos": 0,
-                                  "min_ms": None, "media_ms": None, "max_ms": None})
+                                  "perda_percentual": 100.0,
+                                  "min_ms": None, "media_ms": None, "max_ms": None,
+                                  "jitter_ms": None})
     return relatorio
 
 def imprimir(rel):
@@ -128,8 +135,10 @@ def imprimir(rel):
     if rel.get("latencia"):
         lat = rel["latencia"]
         if lat["sucessos"]:
+            jitter = f" / jitter {lat['jitter_ms']} ms" if lat.get("jitter_ms") is not None else ""
             print(f"Latência   : porta {lat['porta']} min {lat['min_ms']} ms / média {lat['media_ms']} ms / "
-                  f"max {lat['max_ms']} ms ({lat['sucessos']}/{lat['tentativas']} conexões)")
+                  f"max {lat['max_ms']} ms{jitter} ({lat['sucessos']}/{lat['tentativas']} conexões, "
+                  f"perda de {lat['perda_percentual']}%)")
         else:
             print(f"Latência   : nenhuma das {lat['tentativas']} conexões na porta {lat['porta']} respondeu")
     print("Internet   :", "OK" if rel["internet_ok"] else "PROBLEMA DETECTADO")
